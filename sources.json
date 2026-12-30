@@ -1,5 +1,5 @@
 {
-  "_comment": "Edit this file to change a downloadable model. Pin every url to a Hugging Face commit, never main. CI downloads each file, computes sha256 and size, signs manifest.json (and each entry) and publishes it. Files under driveVoices (the voices of Drive Mode) go to drive-voices.json instead, each signed. Each file has exactly this one download link. See README.md.",
+  "_comment": "Edit this file to change a downloadable model. Pin every url to a Hugging Face commit, never main. CI downloads each file, computes sha256 and size, signs manifest.json (and each entry) and publishes it. Files under driveVoices (the voices of Drive Mode) go to drive-voices.json instead, each signed. Each file has exactly one download link. A voice file with \"build\" or \"archive\" in place of a url is attached to the release. See README.md.",
   "models": [
     {
       "id": "moonshine-base-encoder",
@@ -114,6 +114,25 @@
     {
       "name": "kitten-mini-en-v0_8/voices.bin",
       "url": "https://huggingface.co/csukuangfj2/kitten-mini-en-v0_8/resolve/5e67e1579d5119f606e95632a4852b6af936e765/voices.bin"
+    },
+    {
+      "name": "lexicon-en-us.txt",
+      "build": "lexicon"
+    },
+    {
+      "name": "kokoro-int8-en-v0_19/model.int8.onnx",
+      "archive": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-en-v0_19.tar.bz2",
+      "sha256": "e0530c5031c03c5dc957edfc6d72582c2246e9b4566643ff67eeb03610c11641"
+    },
+    {
+      "name": "kokoro-int8-en-v0_19/tokens.txt",
+      "archive": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-en-v0_19.tar.bz2",
+      "sha256": "4f31c71282d14af4e926cd12462078fe9d20d00c589e63fe2750a8f56d6d7f7b"
+    },
+    {
+      "name": "kokoro-int8-en-v0_19/voices.bin",
+      "archive": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-en-v0_19.tar.bz2",
+      "sha256": "a372c67b056ef0b695c375d39b99630d23fb07ad4c8d87aa32a19a62fca523ad"
     }
   ]
 }

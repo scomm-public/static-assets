@@ -9,12 +9,15 @@ The Scomm app verifies manifest.json against the models-k1 public key it
 carries (keys/models-k1.public.pem), so the canonical form below must match
 the app's `ModelSignature.canonicalUnsignedManifestJson` exactly.
 
-  build  <sources.json> <out-dir> <manifest-version>
+  build  <sources.json> <out-dir> <manifest-version> <release-url>
          Downloads every source url, checks it against Hugging Face's
          X-Linked-ETag when present, and writes an unsigned
          <out-dir>/manifest.unsigned.json and
          <out-dir>/drive-voices.unsigned.json with each file's one url, size
-         and SHA-256. The files themselves are not kept or re-hosted.
+         and SHA-256. The files themselves are not kept or re-hosted, except
+         voice files that no pinned url serves: the lexicon, built here, and
+         files inside an archive. Those go to <out-dir>/hosted, to be
+         attached to the release at <release-url>.
   sign   <unsigned.json> <signed.json> <public-key.pem>
          Signs the manifest, and each file's name, size and SHA-256 on its
          own (the voice list has only the signatures per file), with the
@@ -34,12 +37,15 @@ import os
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+
+import build_lexicon
 
 PAYLOAD_PREFIX = "scomm-static-assets-v1"
 FILE_PAYLOAD_PREFIX = "scomm-static-asset-file-v1"
@@ -52,6 +58,8 @@ ALLOWED_FILENAMES = {
 }
 SAFE_VOICE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*")
 ALLOWED_URL_PREFIXES = ("https://huggingface.co/",)
+# Released apps refuse a model from anywhere else. A voice may be on GitHub.
+ALLOWED_VOICE_URL_PREFIXES = ALLOWED_URL_PREFIXES + ("https://github.com/",)
 USER_AGENT = "scomm-static-assets-ci"
 
 
@@ -179,12 +187,12 @@ def hf_linked_etag(url):
     return etag if len(etag) == 64 else None
 
 
-def measure(label, url):
+def measure(label, url, allowed=ALLOWED_URL_PREFIXES):
     """Downloads a pinned url; returns its (sha256, size)."""
-    if not url.startswith(ALLOWED_URL_PREFIXES):
-        raise SystemExit(f"[ERROR] {label}: url must start with {ALLOWED_URL_PREFIXES}")
-    if "/resolve/main/" in url:
-        raise SystemExit(f"[ERROR] {label}: pin the url to a commit, not main")
+    if not url.startswith(allowed):
+        raise SystemExit(f"[ERROR] {label}: url must start with {allowed}")
+    if "/resolve/main/" in url or "/releases/latest/" in url:
+        raise SystemExit(f"[ERROR] {label}: pin the url, not main or latest")
     print(f"Downloading {label}: {url}")
     sha, size = fetch(url)
     etag = hf_linked_etag(url)
@@ -194,17 +202,47 @@ def measure(label, url):
     return sha, size
 
 
-def build_voices(sources):
+def host(src, archives, hosted):
+    """Puts a file no pinned url serves in [hosted]; returns its path there."""
+    path = hosted / src["name"].replace("/", "__")
+    if src.get("build") == "lexicon":
+        build_lexicon.write(path)
+        return path
+    archive = src["archive"]
+    if archive not in archives:
+        archives[archive] = hosted.parent / f"archive-{len(archives)}"
+        print(f"Downloading {archive}")
+        fetch(archive, dest=archives[archive])
+    with tarfile.open(archives[archive]) as tar:
+        path.write_bytes(tar.extractfile(src["name"]).read())
+    # An archive can be replaced under the same url.
+    actual = hashlib.sha256(path.read_bytes()).hexdigest()
+    if actual != src["sha256"]:
+        raise SystemExit(f"[ERROR] {src['name']}: sha256 {actual}, expected {src['sha256']}")
+    return path
+
+
+def build_voices(sources, out, release_url):
+    hosted = out / "hosted"
+    hosted.mkdir(exist_ok=True)
+    archives = {}
     seen = set()
     files = []
     for src in sources:
-        name, url = src["name"], src["url"]
+        name = src["name"]
         if not SAFE_VOICE_NAME.fullmatch(name) or ".." in name:
             raise SystemExit(f"[ERROR] voice file name {name} is not a plain relative path")
         if name in seen:
             raise SystemExit(f"[ERROR] duplicate voice file {name}")
         seen.add(name)
-        sha, size = measure(name, url)
+        if "url" in src:
+            url = src["url"]
+            sha, size = measure(name, url, ALLOWED_VOICE_URL_PREFIXES)
+        else:
+            path = host(src, archives, hosted)
+            url = f"{release_url}/{path.name}"
+            sha, size = hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_size
+            print(f"Hosting {name}: {size} bytes, sha256 {sha}")
         files.append({"name": name, "url": url, "sha256": sha, "bytes": size})
     return {"files": files}
 
@@ -214,7 +252,7 @@ def write_json(path, value):
     print(f"[OK] wrote {path}")
 
 
-def build(sources_path, out_dir, manifest_version):
+def build(sources_path, out_dir, manifest_version, release_url):
     sources = json.loads(Path(sources_path).read_text(encoding="utf-8"))
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -243,7 +281,7 @@ def build(sources_path, out_dir, manifest_version):
         "models": models,
     }
     write_json(out / "manifest.unsigned.json", manifest)
-    write_json(out / "drive-voices.unsigned.json", build_voices(sources["driveVoices"]))
+    write_json(out / "drive-voices.unsigned.json", build_voices(sources["driveVoices"], out, release_url))
 
 
 def load_private_key():
@@ -332,7 +370,7 @@ def main(argv):
     if len(argv) < 2:
         raise SystemExit(__doc__)
     cmd, args = argv[1], argv[2:]
-    if cmd == "build" and len(args) == 3:
+    if cmd == "build" and len(args) == 4:
         build(*args)
     elif cmd == "sign" and len(args) == 3:
         sign(*args)

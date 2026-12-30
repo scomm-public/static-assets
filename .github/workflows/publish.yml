@@ -2,8 +2,9 @@ name: Publish signed lists
 
 # Builds manifest.json and drive-voices.json from sources.json: downloads every
 # pinned Hugging Face file, computes sha256 and size, signs with models-k1
-# (secret MODELS_K1) and publishes a release holding only the two lists. Files
-# are not re-hosted: each has one link. The app reads
+# (secret MODELS_K1) and publishes a release holding the two lists, and the few
+# voice files no pinned url serves (the lexicon, built here, and Kokoro). Every
+# file has one link. The app reads
 # https://github.com/scomm-public/static-assets/releases/latest/download/manifest.json
 # and .../drive-voices.json
 on:
@@ -11,7 +12,7 @@ on:
     branches: [main]
     paths:
       - sources.json
-      - scripts/manifest.py
+      - scripts/*.py
       - keys/**
       - .github/workflows/publish.yml
   workflow_dispatch:
@@ -38,7 +39,8 @@ jobs:
 
       - name: Download files and build the lists
         run: |
-          python3 scripts/manifest.py build sources.json out "$MANIFEST_VERSION"
+          python3 scripts/manifest.py build sources.json out "$MANIFEST_VERSION" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG"
 
       - name: Sign the lists
         env:
@@ -53,7 +55,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat out/manifest.json out/drive-voices.json
-          gh release create "$TAG" out/manifest.json out/drive-voices.json \
+          gh release create "$TAG" out/manifest.json out/drive-voices.json out/hosted/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Static assets $MANIFEST_VERSION" \
             --notes "Signed lists built from sources.json at ${GITHUB_SHA}." \

@@ -23,7 +23,7 @@ file's size and SHA-256 and the file entry's own signature against the bytes
 it actually received, and only then swaps it in for the previous file.
 
 No Scomm server is involved: the manifest is on GitHub, the files on Hugging
-Face. This repo does not re-host the files.
+Face. This repo re-hosts only the few voice files described below.
 
 ## Files
 
@@ -31,6 +31,7 @@ Face. This repo does not re-host the files.
 |------|------------|
 | `sources.json` | The models (`models`) and the voice files (`driveVoices`), each with its one Hugging Face URL, **pinned to a commit**. No hashes; CI computes them. |
 | `keys/models-k1.public.pem` | Public key the app trusts. CI refuses to publish a manifest that does not verify with it. |
+| `scripts/build_lexicon.py` | Builds the lexicon. The same pinned sources give the same bytes. |
 | `scripts/manifest.py` | `build` (download and hash), `sign` and `check`. Python 3 + OpenSSL 3, no packages. |
 | `.github/workflows/publish.yml` | On a change to `sources.json` (or by hand): build, sign, publish a release holding both lists, then check them. |
 | `.github/workflows/check.yml` | Weekly: checks the signatures and that every URL still serves the signed bytes. |
@@ -50,7 +51,17 @@ File names must be ones the app accepts: `encoder_model.onnx`,
 
 A voice file goes under `driveVoices` instead. Its `name` is its path in the
 app's voices folder and must be one the app asks for
-(`DriveSherpaTtsModel.fileNames`).
+(`DriveSherpaTtsModel.fileNames`). Its url may also be on GitHub, in a named
+release. A file no such url serves is attached to our own release instead:
+
+- `"build": "lexicon"`: `lexicon-en-us.txt`, the pronunciations Kokoro, Kitten
+  and Matcha need. `scripts/build_lexicon.py` makes it from Misaki
+  (Apache-2.0) and CMUdict (BSD style). It uses no espeak-ng and nothing from
+  the sherpa-onnx file of the same name, whose origin is unclear.
+- `"archive"` and `"sha256"`: a file inside a `.tar.bz2`, such as Kokoro
+  (Apache-2.0).
+
+The Apache licence is in `licenses/`; CMUdict's is at the top of the lexicon.
 
 ## Signing
 
