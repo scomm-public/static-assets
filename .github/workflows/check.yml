@@ -1,7 +1,7 @@
 name: Check published files
 
-# Weekly: verifies the latest manifest's signatures and that every Hugging
-# Face url still serves the exact bytes it lists. A failure
+# Weekly: verifies the latest lists' signatures and that every Hugging
+# Face url still serves the exact bytes they list. A failure
 # means downloads in the app would fail; fix sources.json and republish.
 on:
   schedule:
@@ -20,6 +20,8 @@ jobs:
 
       - name: Check the latest release
         run: |
-          curl -fsSL -o manifest.json \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/manifest.json"
-          python3 scripts/manifest.py check manifest.json keys/models-k1.public.pem
+          for list in manifest drive-voices; do
+            curl -fsSL -o "$list.json" \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/$list.json"
+            python3 scripts/manifest.py check "$list.json" keys/models-k1.public.pem
+          done

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Build, sign and check the signed static-assets manifest.
+"""Build, sign and check the signed static-assets lists.
+
+Two lists: manifest.json (sources.json "models") and drive-voices.json
+("driveVoices", the voices of Drive Mode). The voices have their own list
+because released apps refuse a manifest that names a file they do not know.
 
 The Scomm app verifies manifest.json against the models-k1 public key it
 carries (keys/models-k1.public.pem), so the canonical form below must match
@@ -8,14 +12,16 @@ the app's `ModelSignature.canonicalUnsignedManifestJson` exactly.
   build  <sources.json> <out-dir> <manifest-version>
          Downloads every source url, checks it against Hugging Face's
          X-Linked-ETag when present, and writes an unsigned
-         <out-dir>/manifest.unsigned.json with each file's one url, size
+         <out-dir>/manifest.unsigned.json and
+         <out-dir>/drive-voices.unsigned.json with each file's one url, size
          and SHA-256. The files themselves are not kept or re-hosted.
   sign   <unsigned.json> <signed.json> <public-key.pem>
-         Signs the manifest, and each model's file name, size and SHA-256
-         on its own, with the private key in $MODELS_K1 (a PEM, or JSON
+         Signs the manifest, and each file's name, size and SHA-256 on its
+         own (the voice list has only the signatures per file), with the
+         private key in $MODELS_K1 (a PEM, or JSON
          {"keyId": ..., "privateKey": PEM}); verifies everything with the
          public key before writing it.
-  check  <manifest.json> <public-key.pem>
+  check  <signed.json> <public-key.pem>
          Verifies the signatures, then downloads every url and compares
          size and sha256. Exits non-zero on any mismatch.
 
@@ -25,6 +31,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -43,6 +50,7 @@ ALLOWED_FILENAMES = {
     "tokenizer.json",
     "all-MiniLM-L6-v2.onnx",
 }
+SAFE_VOICE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*")
 ALLOWED_URL_PREFIXES = ("https://huggingface.co/",)
 USER_AGENT = "scomm-static-assets-ci"
 
@@ -80,12 +88,25 @@ def signing_payload(key_id, manifest):
     return f"{PAYLOAD_PREFIX}\x00{key_id}\x00{digest}".encode("utf-8")
 
 
-def file_payload(key_id, model):
-    """What each model's own signature covers: its file name, size and hash.
+def is_voice_list(signed_list):
+    return "files" in signed_list
+
+
+def entries_of(signed_list):
+    return signed_list["files"] if is_voice_list(signed_list) else signed_list["models"]
+
+
+def name_of(entry):
+    """A voice's name is its path in the app's voices folder."""
+    return entry["name"] if "name" in entry else entry["filename"]
+
+
+def file_payload(key_id, entry):
+    """What each file's own signature covers: its name, size and hash.
     The app checks it against the bytes it downloaded before using them."""
     return (
-        f"{FILE_PAYLOAD_PREFIX}\x00{key_id}\x00{model['filename']}"
-        f"\x00{model['sha256'].lower()}\x00{model['bytes']}"
+        f"{FILE_PAYLOAD_PREFIX}\x00{key_id}\x00{name_of(entry)}"
+        f"\x00{entry['sha256'].lower()}\x00{entry['bytes']}"
     ).encode("utf-8")
 
 
@@ -158,6 +179,41 @@ def hf_linked_etag(url):
     return etag if len(etag) == 64 else None
 
 
+def measure(label, url):
+    """Downloads a pinned url; returns its (sha256, size)."""
+    if not url.startswith(ALLOWED_URL_PREFIXES):
+        raise SystemExit(f"[ERROR] {label}: url must start with {ALLOWED_URL_PREFIXES}")
+    if "/resolve/main/" in url:
+        raise SystemExit(f"[ERROR] {label}: pin the url to a commit, not main")
+    print(f"Downloading {label}: {url}")
+    sha, size = fetch(url)
+    etag = hf_linked_etag(url)
+    if etag and etag != sha:
+        raise SystemExit(f"[ERROR] {label}: sha256 {sha} != Hugging Face {etag}")
+    print(f"  {size} bytes, sha256 {sha}" + (" (matches Hugging Face)" if etag else ""))
+    return sha, size
+
+
+def build_voices(sources):
+    seen = set()
+    files = []
+    for src in sources:
+        name, url = src["name"], src["url"]
+        if not SAFE_VOICE_NAME.fullmatch(name) or ".." in name:
+            raise SystemExit(f"[ERROR] voice file name {name} is not a plain relative path")
+        if name in seen:
+            raise SystemExit(f"[ERROR] duplicate voice file {name}")
+        seen.add(name)
+        sha, size = measure(name, url)
+        files.append({"name": name, "url": url, "sha256": sha, "bytes": size})
+    return {"files": files}
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+    print(f"[OK] wrote {path}")
+
+
 def build(sources_path, out_dir, manifest_version):
     sources = json.loads(Path(sources_path).read_text(encoding="utf-8"))
     out = Path(out_dir)
@@ -171,16 +227,7 @@ def build(sources_path, out_dir, manifest_version):
         if filename in seen:
             raise SystemExit(f"[ERROR] duplicate filename {filename}")
         seen.add(filename)
-        if not url.startswith(ALLOWED_URL_PREFIXES):
-            raise SystemExit(f"[ERROR] {model_id}: url must start with {ALLOWED_URL_PREFIXES}")
-        if "/resolve/main/" in url:
-            raise SystemExit(f"[ERROR] {model_id}: pin the url to a commit, not main")
-        print(f"Downloading {model_id}: {url}")
-        sha, size = fetch(url)
-        etag = hf_linked_etag(url)
-        if etag and etag != sha:
-            raise SystemExit(f"[ERROR] {model_id}: sha256 {sha} != Hugging Face {etag}")
-        print(f"  {size} bytes, sha256 {sha}" + (" (matches Hugging Face)" if etag else ""))
+        sha, size = measure(model_id, url)
         models.append({
             "id": model_id,
             "kind": src["kind"],
@@ -195,8 +242,8 @@ def build(sources_path, out_dir, manifest_version):
         "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "models": models,
     }
-    (out / "manifest.unsigned.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print(f"[OK] wrote {out / 'manifest.unsigned.json'}")
+    write_json(out / "manifest.unsigned.json", manifest)
+    write_json(out / "drive-voices.unsigned.json", build_voices(sources["driveVoices"]))
 
 
 def load_private_key():
@@ -222,8 +269,15 @@ def openssl(*args, data=None):
 
 
 def verify_signature(manifest, public_pem_path):
-    """The manifest signature and, when present, every model's own one."""
+    """The manifest signature and, when present, every model's own one. In the
+    voice list every file must carry its own: nothing signs the whole."""
     key_id = manifest.get("signatureKeyId")
+    if is_voice_list(manifest):
+        return bool(key_id and manifest["files"]) and all(
+            ed25519_verify(public_pem_path, file_payload(key_id, f), f["signature"])
+            if "signature" in f else False
+            for f in manifest["files"]
+        )
     if manifest.get("signatureAlgorithm") != "Ed25519" or not key_id:
         return False
     if not ed25519_verify(public_pem_path, signing_payload(key_id, manifest), manifest["signature"]):
@@ -241,12 +295,14 @@ def sign(unsigned_path, signed_path, public_pem_path):
         key_path = Path(tmp) / "key.pem"
         key_path.write_text(pem, encoding="utf-8")
         os.chmod(key_path, 0o600)
-        signature = ed25519_sign(key_path, signing_payload(key_id, manifest))
-        for m in manifest["models"]:
-            m["signature"] = base64.b64encode(ed25519_sign(key_path, file_payload(key_id, m))).decode("ascii")
+        if not is_voice_list(manifest):
+            signature = ed25519_sign(key_path, signing_payload(key_id, manifest))
+            manifest["signatureAlgorithm"] = "Ed25519"
+            manifest["signature"] = base64.b64encode(signature).decode("ascii")
+        for entry in entries_of(manifest):
+            entry["signature"] = base64.b64encode(
+                ed25519_sign(key_path, file_payload(key_id, entry))).decode("ascii")
     manifest["signatureKeyId"] = key_id
-    manifest["signatureAlgorithm"] = "Ed25519"
-    manifest["signature"] = base64.b64encode(signature).decode("ascii")
     if not verify_signature(manifest, public_pem_path):
         raise SystemExit("[ERROR] signature does not verify with the committed public key; "
                          "MODELS_K1 is not the models-k1 private key")
@@ -259,17 +315,17 @@ def check(manifest_path, public_pem_path):
     problems = []
     if not verify_signature(manifest, public_pem_path):
         problems.append("signature does not verify")
-    for m in manifest["models"]:
-        url = m["url"]
+    for entry in entries_of(manifest):
+        url, name = entry["url"], name_of(entry)
         sha, size = fetch(url)
-        ok = sha == m["sha256"] and size == m["bytes"]
-        print(f"{'OK  ' if ok else 'FAIL'} {m['id']}: {url}")
+        ok = sha == entry["sha256"] and size == entry["bytes"]
+        print(f"{'OK  ' if ok else 'FAIL'} {name}: {url}")
         if not ok:
-            problems.append(f"{m['id']}: {url} gave {size} bytes sha256 {sha}")
+            problems.append(f"{name}: {url} gave {size} bytes sha256 {sha}")
     if problems:
         print("\n".join(f"[ERROR] {p}" for p in problems), file=sys.stderr)
         raise SystemExit(1)
-    print("[OK] every file matches the signed manifest")
+    print("[OK] every file matches the signed list")
 
 
 def main(argv):

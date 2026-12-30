@@ -1,10 +1,11 @@
-name: Publish signed manifest
+name: Publish signed lists
 
-# Builds manifest.json from sources.json: downloads every pinned Hugging Face
-# file, computes sha256 and size, signs the manifest and each file entry with
-# models-k1 (secret MODELS_K1) and publishes a release holding only
-# manifest.json. Files are not re-hosted: each has one link. The app reads
+# Builds manifest.json and drive-voices.json from sources.json: downloads every
+# pinned Hugging Face file, computes sha256 and size, signs with models-k1
+# (secret MODELS_K1) and publishes a release holding only the two lists. Files
+# are not re-hosted: each has one link. The app reads
 # https://github.com/scomm-public/static-assets/releases/latest/download/manifest.json
+# and .../drive-voices.json
 on:
   push:
     branches: [main]
@@ -35,28 +36,33 @@ jobs:
           echo "MANIFEST_VERSION=$version" >> "$GITHUB_ENV"
           echo "TAG=manifest-$version" >> "$GITHUB_ENV"
 
-      - name: Download files and build the manifest
+      - name: Download files and build the lists
         run: |
           python3 scripts/manifest.py build sources.json out "$MANIFEST_VERSION"
 
-      - name: Sign the manifest
+      - name: Sign the lists
         env:
           MODELS_K1: ${{ secrets.MODELS_K1 }}
-        run: python3 scripts/manifest.py sign out/manifest.unsigned.json out/manifest.json keys/models-k1.public.pem
+        run: |
+          for list in manifest drive-voices; do
+            python3 scripts/manifest.py sign "out/$list.unsigned.json" "out/$list.json" keys/models-k1.public.pem
+          done
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat out/manifest.json
-          gh release create "$TAG" out/manifest.json \
+          cat out/manifest.json out/drive-voices.json
+          gh release create "$TAG" out/manifest.json out/drive-voices.json \
             --repo "$GITHUB_REPOSITORY" \
             --title "Static assets $MANIFEST_VERSION" \
-            --notes "Signed manifest built from sources.json at ${GITHUB_SHA}." \
+            --notes "Signed lists built from sources.json at ${GITHUB_SHA}." \
             --latest
 
       - name: Check the published release
         run: |
-          curl -fsSL -o published.json \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/manifest.json"
-          python3 scripts/manifest.py check published.json keys/models-k1.public.pem
+          for list in manifest drive-voices; do
+            curl -fsSL -o "$list.json" \
+              "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/$list.json"
+            python3 scripts/manifest.py check "$list.json" keys/models-k1.public.pem
+          done
