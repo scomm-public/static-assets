@@ -1,5 +1,5 @@
 {
-  "_comment": "Edit this file to change a downloadable model. Pin every url to a Hugging Face commit, never main. CI downloads each file, computes sha256 and size, signs manifest.json (and each entry) and publishes it. Each file has exactly this one download link. See README.md.",
+  "_comment": "Edit this file to change a downloadable model. Pin every url to a Hugging Face commit, never main. CI downloads each file, computes sha256 and size, signs manifest.json (and each entry) and publishes it. Files under driveVoices (the voices of Drive Mode) go to drive-voices.json instead, each signed. Each file has exactly this one download link. See README.md.",
   "models": [
     {
       "id": "moonshine-base-encoder",
@@ -24,6 +24,96 @@
       "kind": "embedding",
       "filename": "all-MiniLM-L6-v2.onnx",
       "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/onnx/model.onnx"
+    }
+  ],
+  "driveVoices": [
+    {
+      "name": "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/duration_predictor.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/duration_predictor.int8.onnx"
+    },
+    {
+      "name": "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/text_encoder.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/text_encoder.int8.onnx"
+    },
+    {
+      "name": "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/tts.json",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/tts.json"
+    },
+    {
+      "name": "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/unicode_indexer.bin",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/unicode_indexer.bin"
+    },
+    {
+      "name": "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/vector_estimator.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/vector_estimator.int8.onnx"
+    },
+    {
+      "name": "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/vocoder.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/vocoder.int8.onnx"
+    },
+    {
+      "name": "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/voice.bin",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/voice.bin"
+    },
+    {
+      "name": "sherpa-onnx-pocket-tts-int8-2026-01-26/decoder.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26/resolve/4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3/decoder.int8.onnx"
+    },
+    {
+      "name": "sherpa-onnx-pocket-tts-int8-2026-01-26/encoder.onnx",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26/resolve/4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3/encoder.onnx"
+    },
+    {
+      "name": "sherpa-onnx-pocket-tts-int8-2026-01-26/lm_flow.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26/resolve/4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3/lm_flow.int8.onnx"
+    },
+    {
+      "name": "sherpa-onnx-pocket-tts-int8-2026-01-26/lm_main.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26/resolve/4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3/lm_main.int8.onnx"
+    },
+    {
+      "name": "sherpa-onnx-pocket-tts-int8-2026-01-26/text_conditioner.onnx",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26/resolve/4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3/text_conditioner.onnx"
+    },
+    {
+      "name": "sherpa-onnx-pocket-tts-int8-2026-01-26/token_scores.json",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26/resolve/4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3/token_scores.json"
+    },
+    {
+      "name": "sherpa-onnx-pocket-tts-int8-2026-01-26/vocab.json",
+      "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26/resolve/4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3/vocab.json"
+    },
+    {
+      "name": "sherpa-onnx-pocket-tts-int8-2026-01-26/voices/caro_davy.wav",
+      "url": "https://huggingface.co/kyutai/tts-voices/resolve/323332d33f997de8394f24a193e1a76df720e01a/voice-zero/caro_davy.wav"
+    },
+    {
+      "name": "sherpa-onnx-pocket-tts-int8-2026-01-26/voices/greggy.wav",
+      "url": "https://huggingface.co/kyutai/tts-voices/resolve/323332d33f997de8394f24a193e1a76df720e01a/voice-donations/Greggy_enhanced.wav"
+    },
+    {
+      "name": "kitten-nano-en-v0_8-int8/model.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj2/kitten-nano-en-v0_8-int8/resolve/90dfe12687f7822a90e5afc5931b536ba6caf22a/model.int8.onnx"
+    },
+    {
+      "name": "kitten-nano-en-v0_8-int8/tokens.txt",
+      "url": "https://huggingface.co/csukuangfj2/kitten-nano-en-v0_8-int8/resolve/90dfe12687f7822a90e5afc5931b536ba6caf22a/tokens.txt"
+    },
+    {
+      "name": "kitten-nano-en-v0_8-int8/voices.bin",
+      "url": "https://huggingface.co/csukuangfj2/kitten-nano-en-v0_8-int8/resolve/90dfe12687f7822a90e5afc5931b536ba6caf22a/voices.bin"
+    },
+    {
+      "name": "kitten-mini-en-v0_8/model.onnx",
+      "url": "https://huggingface.co/csukuangfj2/kitten-mini-en-v0_8/resolve/5e67e1579d5119f606e95632a4852b6af936e765/model.onnx"
+    },
+    {
+      "name": "kitten-mini-en-v0_8/tokens.txt",
+      "url": "https://huggingface.co/csukuangfj2/kitten-mini-en-v0_8/resolve/5e67e1579d5119f606e95632a4852b6af936e765/tokens.txt"
+    },
+    {
+      "name": "kitten-mini-en-v0_8/voices.bin",
+      "url": "https://huggingface.co/csukuangfj2/kitten-mini-en-v0_8/resolve/5e67e1579d5119f606e95632a4852b6af936e765/voices.bin"
     }
   ]
 }
